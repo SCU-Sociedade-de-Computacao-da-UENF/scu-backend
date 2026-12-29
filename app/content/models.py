@@ -36,9 +36,7 @@ def _require_host(host: str):
 
 Text = Annotated[str, StringConstraints(min_length=1, max_length=200)]
 Summary = Annotated[str, StringConstraints(min_length=1, max_length=400)]
-Tag = Annotated[
-    str, StringConstraints(max_length=40, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
-]
+Tag = Annotated[str, StringConstraints(max_length=40, pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")]
 Tags = Annotated[list[Tag], Field(max_length=10)]
 LinkedInUrl = Annotated[HttpUrl, _require_host("linkedin.com")]
 GitHubUrl = Annotated[HttpUrl, _require_host("github.com")]
@@ -101,9 +99,7 @@ class EventMetadata(FrontMatter):
     @model_validator(mode="after")
     def check_period(self):
         # Compare wall-clock times: contributors may add a timezone to only one of the fields.
-        if self.ends_at and self.ends_at.replace(tzinfo=None) < self.starts_at.replace(
-            tzinfo=None
-        ):
+        if self.ends_at and self.ends_at.replace(tzinfo=None) < self.starts_at.replace(tzinfo=None):
             raise ValueError("ends_at must not be before starts_at")
         return self
 
