@@ -17,8 +17,6 @@ class Settings(BaseSettings):
     # How often (in seconds) an instance checks GitHub for content it was not notified about.
     content_refresh_seconds: int = 300
 
-    # Optional for public repositories, but raises GitHub's rate limit.
-    github_token: SecretStr | None = None
     # Required for the webhook endpoint to accept requests.
     github_webhook_secret: SecretStr | None = None
 

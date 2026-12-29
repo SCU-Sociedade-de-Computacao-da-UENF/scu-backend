@@ -16,19 +16,14 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
-def create_http_client(settings: Settings) -> httpx.AsyncClient:
-    headers = {"User-Agent": "scu-backend", "X-GitHub-Api-Version": "2022-11-28"}
-    if settings.github_token:
-        headers["Authorization"] = f"Bearer {settings.github_token.get_secret_value()}"
-    return httpx.AsyncClient(headers=headers, timeout=30, follow_redirects=True)
-
-
 def create_app(settings: Settings | None = None, source: ContentSource | None = None) -> FastAPI:
     settings = settings or get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        async with create_http_client(settings) as client:
+        async with httpx.AsyncClient(
+            headers={"User-Agent": "scu-backend"}, timeout=30, follow_redirects=True
+        ) as client:
             content_source = source
             if content_source is None and settings.content_local_path:
                 content_source = LocalSource(settings.content_local_path)

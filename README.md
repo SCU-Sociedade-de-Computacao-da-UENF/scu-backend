@@ -58,12 +58,11 @@ O campo `html` já vem sanitizado. Os títulos têm `id`, que corresponde ao `id
 gcloud run deploy scu-backend --source . --region southamerica-east1 --allow-unauthenticated \
   --memory 512Mi --max-instances 2 \
   --set-env-vars 'CORS_ORIGINS=["https://SEU-FRONT-END"]' \
-  --set-secrets 'GITHUB_WEBHOOK_SECRET=scu-webhook-secret:latest,GITHUB_TOKEN=scu-github-token:latest'
+  --set-secrets GITHUB_WEBHOOK_SECRET=scu-webhook-secret:latest
 ```
 
-Antes, crie os dois segredos no Secret Manager e dê à conta de serviço acesso a eles. O `GITHUB_TOKEN` é opcional,
-mas recomendado: sem ele, o GitHub limita a 60 requisições por hora por IP, e na nuvem o IP pode ser compartilhado.
-Um token *fine-grained* com acesso somente leitura a repositórios públicos é suficiente.
+Antes, crie o segredo no Secret Manager e dê à conta de serviço acesso a ele. O backend não precisa de token do
+GitHub, mas o repositório de conteúdo precisa continuar público.
 
 O webhook atualiza apenas a instância que o recebe. Se houver mais de uma, as outras se atualizam na verificação
 periódica.

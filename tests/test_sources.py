@@ -31,10 +31,13 @@ async def test_github_source_reads_only_content_files():
     image = PNG + b"\0" * 5000
     archive = build_archive({"tcc/a.md": b"hello", "tcc/images/a/x.png": image, "README.md": b"x"})
 
+    sha = "a" * 40
+
     def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/repos/owner/repo/commits/main":
-            return httpx.Response(200, text="abc123")
-        assert request.url.path == "/repos/owner/repo/tarball/abc123"
+        if request.url.path == "/owner/repo.git/info/refs":
+            refs = f"003f{'b' * 40} refs/heads/main-old\n003d{sha} refs/heads/main\n0000"
+            return httpx.Response(200, text=refs)
+        assert request.url.path == f"/owner/repo/tar.gz/{sha}"
         return httpx.Response(200, content=archive)
 
     source = github_source(handler)
@@ -54,6 +57,14 @@ async def test_github_failures_become_source_errors():
         await source.get_version()
     with pytest.raises(SourceError):
         await source.fetch("sha")
+
+
+@pytest.mark.anyio
+async def test_missing_branch_becomes_source_error():
+    source = github_source(lambda request: httpx.Response(200, text="0000"))
+
+    with pytest.raises(SourceError):
+        await source.get_version()
 
 
 @pytest.mark.anyio

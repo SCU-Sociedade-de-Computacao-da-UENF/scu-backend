@@ -1,5 +1,6 @@
 """Where content files come from: a local directory or a GitHub repository."""
 
+import re
 import tarfile
 import tempfile
 from pathlib import Path
@@ -11,7 +12,6 @@ import httpx
 from app.content.models import Category
 from app.content.parser import MAX_MARKDOWN_BYTES, SIGNATURE_BYTES, SourceFile, is_image
 
-GITHUB_API_URL = "https://api.github.com"
 MAX_ARCHIVE_BYTES = 500 * 1024 * 1024
 
 
@@ -69,28 +69,35 @@ class LocalSource:
 
 
 class GitHubSource:
+    """Reads a public repository.
+
+    Uses the Git and archive endpoints rather than the REST API, whose anonymous limit of
+    60 requests per hour per IP is easily exhausted on shared cloud addresses.
+    """
+
     def __init__(self, client: httpx.AsyncClient, repository: str, branch: str) -> None:
         self._client = client
-        self._repository_url = f"{GITHUB_API_URL}/repos/{repository}"
-        self._branch = branch
+        self._refs_url = f"https://github.com/{repository}.git/info/refs"
+        self._archive_url = f"https://codeload.github.com/{repository}/tar.gz"
+        self._branch_pattern = re.compile(
+            rf"([0-9a-f]{{40}}) refs/heads/{re.escape(branch)}$", re.MULTILINE
+        )
 
     async def get_version(self) -> str:
         try:
-            response = await self._client.get(
-                f"{self._repository_url}/commits/{self._branch}",
-                headers={"Accept": "application/vnd.github.sha"},
-            )
+            response = await self._client.get(self._refs_url, params={"service": "git-upload-pack"})
             response.raise_for_status()
         except httpx.HTTPError as error:
             raise SourceError(f"could not read the latest commit: {error}") from error
-        return response.text.strip()
+        match = self._branch_pattern.search(response.text)
+        if match is None:
+            raise SourceError("content branch not found")
+        return match[1]
 
     async def fetch(self, version: str) -> dict[str, SourceFile]:
         with tempfile.TemporaryFile() as archive:
             try:
-                async with self._client.stream(
-                    "GET", f"{self._repository_url}/tarball/{version}"
-                ) as response:
+                async with self._client.stream("GET", f"{self._archive_url}/{version}") as response:
                     response.raise_for_status()
                     async for chunk in response.aiter_bytes():
                         archive.write(chunk)
